@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2D Конструктор РГР — РГР Мастер</title>
+<script src="https://telegram.org"></script>
+<style>
+  :root {
+    --primary: #2563eb;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; padding: 10px; background: var(--bg); color: var(--text); font-size: 14px; padding-bottom: 85px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .btn-back { background: #e2e8f0; color: #0f172a; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  h2 { font-size: 13.5px; margin: 0 0 8px; color: var(--primary); text-transform: uppercase; letter-spacing: 0.4px; }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 70px; }
+  label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 3px; font-weight: 600; }
+  input, select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; color: var(--text); }
+  button { border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; padding: 9px 12px; transition: 0.15s; }
+  button:active { transform: scale(0.98); }
+  .btn-dir { flex: 1; background: #e2e8f0; color: #1e293b; padding: 8px 4px; font-size: 12px; }
+  .btn-dir.active { background: var(--primary); color: #fff; }
+  .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 11px; font-size: 14px; }
+  .btn-sub { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; width: 100%; }
+  .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; }
+  svg { width: 100%; height: 250px; background: #ffffff; border: 1px solid var(--border); border-radius: 10px; display: block; touch-action: manipulation; }
+  .status-bar { padding: 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; margin-top: 8px; }
+  .status-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .status-warn { background: #fef3c7; color: #92400e; border: 1px solid #fde047; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: #f1f5f9; border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 12px; cursor: pointer; user-select: none; }
+  .chip.selected { background: #dbeafe; border-color: var(--primary); color: #1d4ed8; font-weight: 600; }
+  .item-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 5px; font-size: 12.5px; }
+  .sticky-send { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 10px 12px; border-top: 1px solid var(--border); box-shadow: 0 -2px 10px rgba(0,0,0,0.06); z-index: 100; }
+  .btn-send { background: #16a34a; color: #fff; width: 100%; padding: 13px; font-size: 15px; border-radius: 10px; }
+  .btn-send:disabled { background: #94a3b8; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <button class="btn-back" onclick="goBackToBot()">⬅️ Назад в бота</button>
+  <span style="font-weight:700; font-size:14px; color:#1e293b;">2D-Конструктор РГР</span>
+</div>
+
+<div class="card">
+  <h2>1. Предмет и тип задачи</h2>
+  <div class="row">
+    <div class="col">
+      <label>Дисциплина</label>
+      <select id="discipline">
+        <option value="stroimeh">Строймех (3–4 курс)</option>
+        <option value="sopromat">Сопромат (2–3 курс)</option>
+        <option value="termeh">Термех (1–2 курс)</option>
+      </select>
+    </div>
+    <div class="col">
+      <label>Режим расчета</label>
+      <select id="calc-mode" onchange="toggleDynPanel()">
+        <option value="static">Статика (реакции, эпюры M, Q, N)</option>
+        <option value="dynamic">Динамика (колебания, частота ω, M_дин)</option>
+        <option value="beam_design">Подбор двутавра ГОСТ + собств. вес</option>
+      </select>
+    </div>
+  </div>
+  <div id="dyn-panel" style="display:none; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; margin-top:4px;">
+    <div class="row" style="margin-bottom:0;">
+      <div class="col"><label>Жесткость EI (МН·м²)</label><input type="number" id="ei-base" value="120" step="10"></div>
+      <div class="col"><label>Частота θ (рад/с)</label><input type="number" id="theta-val" value="20" step="1"></div>
+    </div>
+  </div>
+  <div id="design-panel" style="display:none; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; margin-top:4px;">
+    <div class="row" style="margin-bottom:0;">
+      <div class="col"><label>Расч. сопротивление R (МПа)</label><input type="number" id="r-steel" value="210" step="10"></div>
+      <div class="col"><label>Профиль</label><select id="profile-type"><option value="ibeam">Двутавр (ГОСТ 8239)</option><option value="channel">Швеллер (ГОСТ 8240)</option></select></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2. Чертеж конструкции (нажми на узел на схеме)</h2>
+  <svg id="canvas" viewBox="0 0 600 300"></svg>
+  <div id="stability-status" class="status-bar status-warn">Загрузка схемы...</div>
+  <div class="row" style="margin-top:8px; margin-bottom:0;">
+    <button class="btn-sub" onclick="resetToBeam()">Шаблон: Балка</button>
+    <button class="btn-sub" onclick="resetToFrame()">Шаблон: Рама</button>
+    <button class="btn-danger" onclick="clearAll()">Очистить</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. Добавить стержень от выбранного узла</h2>
+  <div class="row">
+    <div class="col"><label>От узла</label><select id="from-node"></select></div>
+    <div class="col"><label>К узлу</label><select id="to-node"><option value="NEW">+ Новый узел</option></select></div>
+    <div class="col"><label>Жесткость</label>
+      <select id="bar-ei">
+        <option value="1">1 EI (обычный)</option>
+        <option value="2">2 EI</option>
+        <option value="5">5 EI</option>
+        <option value="10000">∞ (жесткий брус)</option>
+      </select>
+    </div>
+  </div>
+  <label>Направление нового стержня</label>
+  <div class="row">
+    <button class="btn-dir active" id="dir-right" onclick="setDir('right')">→ Вправо</button>
+    <button class="btn-dir" id="dir-up" onclick="setDir('up')">↑ Вверх</button>
+    <button class="btn-dir" id="dir-down" onclick="setDir('down')">↓ Вниз</button>
+    <button class="btn-dir" id="dir-left" onclick="setDir('left')">← Влево</button>
+    <button class="btn-dir" id="dir-angle" onclick="setDir('angle')">↗ Угол</button>
+  </div>
+  <div class="row">
+    <div class="col"><label>Длина L (м)</label><input type="number" id="bar-len" value="4" step="0.5" min="0.1"></div>
+    <div class="col" id="angle-col" style="display:none;"><label>Угол (° от гориз.)</label><input type="number" id="bar-ang" value="45" step="5"></div>
+    <div class="col"><label>Шарнир в начале</label><select id="bar-h1"><option value="false">Нет (жестко)</option><option value="true">Да (шарнир)</option></select></div>
+    <div class="col"><label>Шарнир в конце</label><select id="bar-h2"><option value="false">Нет (жестко)</option><option value="true">Да (шарнир)</option></select></div>
+  </div>
+  <button class="btn-primary" onclick="addBarStep()">+ Пристроить стержень</button>
+  <div id="bars-summary" style="margin-top:8px;"></div>
+</div>
+
+<div class="card">
+  <h2>4. Опоры, силы и нагрузки</h2>
+  <div class="row">
+    <div class="col"><label>Выбранный узел</label><select id="edit-node" onchange="syncNodeEditor()"></select></div>
+    <div class="col"><label>Тип опоры в узле</label>
+      <select id="node-sup" onchange="updateNodeProps()">
+        <option value="none">Без опоры</option>
+        <option value="pin">🔺 Шарнирно-неподвижная</option>
+        <option value="roller_y">🛞 Подвижная (каток гориз.)</option>
+        <option value="roller_x">🛞 Подвижная (каток верт.)</option>
+        <option value="fixed">🧱 Жесткая заделка</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col"><label>Сила Fx (кН, +→ / -←)</label><input type="number" id="node-fx" value="0" step="1" onchange="updateNodeProps()"></div>
+    <div class="col"><label>Сила Fy (кН, +↑ / -↓)</label><input type="number" id="node-fy" value="0" step="1" onchange="updateNodeProps()"></div>
+    <div class="col"><label>Момент M (кН·м, +↺)</label><input type="number" id="node-m" value="0" step="1" onchange="updateNodeProps()"></div>
+  </div>
+  <div id="node-dyn-row" class="row" style="display:none;">
+    <div class="col"><label>Масса в узле m (тонн)</label><input type="number" id="node-mass" value="0" step="0.5" onchange="updateNodeProps()"></div>
+    <div class="col"><label>Амплитуда F·sin(θt) (кН)</label><input type="number" id="node-dynf" value="0" step="5" onchange="updateNodeProps()"></div>
+  </div>
+
+  <hr style="border:none; border-top:1px solid #e2e8f0; margin:10px 0;">
+  <div class="row">
+    <div class="col"><label>Нагрузка q на стержень</label><select id="load-bar-idx"></select></div>
+    <div class="col"><label>Величина q (кН/м)</label><input type="number" id="bar-q" value="10" step="1"></div>
+    <div class="col"><label>Направление</label>
+      <select id="bar-qdir">
+        <option value="down">↓ Вниз</option>
+        <option value="right">→ Вправо</option>
+        <option value="left">← Влево</option>
+        <option value="norm">⊥ Перпендикулярно</option>
+      </select>
+    </div>
+  </div>
+  <button class="btn-sub" onclick="applyBarLoad()">Применить нагрузку q к стержню</button>
+</div>
+
+<div class="card">
+  <h2>5. Объем расчета</h2>
+  <div class="chip-group" id="outputs-chips">
+    <div class="chip selected" data-val="all" onclick="toggleChip(this)">✅ Полный расчет</div>
+    <div class="chip" data-val="reactions" onclick="toggleChip(this)">Только реакции</div>
+        <div class="chip" data-val="epure_M" onclick="toggleChip(this)">Только M</div>
+    <div class="chip" data-val="epure_Q" onclick="toggleChip(this)">Только Q</div>
+    <div class="chip" data-val="epure_N" onclick="toggleChip(this)">Только N</div>
+    <div class="chip" data-val="nodes_cut" onclick="toggleChip(this)">Вырезание узлов</div>
+    <div class="chip" data-val="dyn_m1" onclick="toggleChip(this)">Только до M₁, M₂</div>
+  </div>
+</div>
+
+<div class="sticky-send">
+  <button class="btn-send" id="send-btn" onclick="sendToBot()">✅ Отправить схему в бот для расчета</button>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) {
+  tg.expand();
+  if (tg.BackButton) { tg.BackButton.show(); tg.BackButton.onClick(goBackToBot); }
+}
+function goBackToBot() { if (tg) tg.close(); else window.history.back(); }
+
+let nodes = [], bars = [], currentDir = 'right', selectedNodeId = 'A';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function nextNodeId() {
+  for (let i = 0; i < 100; i++) {
+    const id = i < 26 ? LETTERS[i] : LETTERS[i % 26] + Math.floor(i / 26);
+    if (!nodes.find(n => n.id === id)) return id;
+  }
+  return 'N' + (nodes.length + 1);
+}
+function resetToBeam() {
+  nodes = [
+    { id: 'A', x: 0, y: 0, sup: 'pin', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 },
+    { id: 'B', x: 6, y: 0, sup: 'roller_y', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 },
+    { id: 'C', x: 8, y: 0, sup: 'none', fx: 0, fy: -15, m: 0, mass: 0, dyn_f: 0 }
+  ];
+  bars = [
+    { n1: 'A', n2: 'B', h1: false, h2: false, q: 10, qDir: 'down', ei_mult: 1 },
+    { n1: 'B', n2: 'C', h1: false, h2: false, q: 0, qDir: 'down', ei_mult: 1 }
+  ];
+  selectedNodeId = 'C'; refreshAll();
+}
+function resetToFrame() {
+  nodes = [
+    { id: 'A', x: 0, y: 0, sup: 'pin', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 },
+    { id: 'B', x: 0, y: 4, sup: 'none', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 },
+    { id: 'C', x: 6, y: 4, sup: 'none', fx: 0, fy: -20, m: 0, mass: 0, dyn_f: 0 },
+    { id: 'D', x: 6, y: 0, sup: 'roller_y', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 }
+  ];
+  bars = [
+    { n1: 'A', n2: 'B', h1: false, h2: false, q: 8, qDir: 'right', ei_mult: 1 },
+    { n1: 'B', n2: 'C', h1: false, h2: false, q: 0, qDir: 'down', ei_mult: 2 },
+    { n1: 'C', n2: 'D', h1: false, h2: false, q: 0, qDir: 'down', ei_mult: 1 }
+  ];
+  selectedNodeId = 'C'; refreshAll();
+}
+function clearAll() { nodes = [{ id: 'A', x: 0, y: 0, sup: 'pin', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 }]; bars = []; selectedNodeId = 'A'; refreshAll(); }
+function setDir(dir) {
+  currentDir = dir;
+  document.querySelectorAll('.btn-dir').forEach(b => b.classList.remove('active'));
+  document.getElementById('dir-' + dir).classList.add('active');
+  document.getElementById('angle-col').style.display = (dir === 'angle') ? 'block' : 'none';
+}
+function toggleDynPanel() {
+  const mode = document.getElementById('calc-mode').value;
+  document.getElementById('dyn-panel').style.display = (mode === 'dynamic') ? 'block' : 'none';
+  document.getElementById('node-dyn-row').style.display = (mode === 'dynamic') ? 'flex' : 'none';
+  document.getElementById('design-panel').style.display = (mode === 'beam_design') ? 'block' : 'none';
+}
+function addBarStep() {
+  const fromId = document.getElementById('from-node').value, toVal = document.getElementById('to-node').value;
+  const L = parseFloat(document.getElementById('bar-len').value), eiMult = parseFloat(document.getElementById('bar-ei').value);
+  const h1 = document.getElementById('bar-h1').value === 'true', h2 = document.getElementById('bar-h2').value === 'true';
+  const n1 = nodes.find(n => n.id === fromId);
+  if (!n1 || isNaN(L) || L <= 0) return;
+  let targetId = toVal;
+  if (toVal === 'NEW') {
+    let rad = currentDir === 'up' ? Math.PI/2 : currentDir === 'down' ? -Math.PI/2 : currentDir === 'left' ? Math.PI : currentDir === 'angle' ? (parseFloat(document.getElementById('bar-ang').value)||0)*Math.PI/180 : 0;
+    const nx = +(n1.x + L * Math.cos(rad)).toFixed(3), ny = +(n1.y + L * Math.sin(rad)).toFixed(3);
+    const ex = nodes.find(n => Math.hypot(n.x - nx, n.y - ny) < 0.05);
+    if (ex) targetId = ex.id;
+    else { targetId = nextNodeId(); nodes.push({ id: targetId, x: nx, y: ny, sup: 'none', fx: 0, fy: 0, m: 0, mass: 0, dyn_f: 0 }); }
+  }
+  if (targetId === fromId) return;
+  bars.push({ n1: fromId, n2: targetId, h1, h2, q: 0, qDir: 'down', ei_mult: eiMult });
+  selectedNodeId = targetId; refreshAll();
+}
+function removeBar(idx) {
+  bars.splice(idx, 1);
+  nodes = nodes.filter(n => n.id === 'A' || bars.some(b => b.n1 === n.id || b.n2 === n.id));
+  if (!nodes.find(n => n.id === selectedNodeId)) selectedNodeId = nodes[0].id;
+  refreshAll();
+}
+function syncNodeEditor() {
+  selectedNodeId = document.getElementById('edit-node').value;
+  const n = nodes.find(item => item.id === selectedNodeId);
+  if (!n) return;
+  document.getElementById('node-sup').value = n.sup;
+  document.getElementById('node-fx').value = n.fx;
+  document.getElementById('node-fy').value = n.fy;
+  document.getElementById('node-m').value = n.m;
+  document.getElementById('node-mass').value = n.mass || 0;
+  document.getElementById('node-dynf').value = n.dyn_f || 0;
+  drawCanvas();
+}
+function updateNodeProps() {
+  const n = nodes.find(item => item.id === selectedNodeId);
+  if (!n) return;
+  n.sup = document.getElementById('node-sup').value;
+  n.fx = parseFloat(document.getElementById('node-fx').value) || 0;
+  n.fy = parseFloat(document.getElementById('node-fy').value) || 0;
+  n.m = parseFloat(document.getElementById('node-m').value) || 0;
+  n.mass = parseFloat(document.getElementById('node-mass').value) || 0;
+  n.dyn_f = parseFloat(document.getElementById('node-dynf').value) || 0;
+  checkStability(); drawCanvas();
+}
+function applyBarLoad() {
+  const idx = parseInt(document.getElementById('load-bar-idx').value);
+  if (isNaN(idx) || !bars[idx]) return;
+  bars[idx].q = parseFloat(document.getElementById('bar-q').value) || 0;
+  bars[idx].qDir = document.getElementById('bar-qdir').value;
+  refreshAll();
+}
+function toggleChip(el) {
+  const val = el.getAttribute('data-val');
+  if (val === 'all') { document.querySelectorAll('.chip').forEach(c => c.classList.remove('selected')); el.classList.add('selected'); }
+  else {
+    document.querySelector('.chip[data-val="all"]').classList.remove('selected');
+    el.classList.toggle('selected');
+    if (!document.querySelector('.chip.selected')) document.querySelector('.chip[data-val="all"]').classList.add('selected');
+  }
+}
+function checkStability() {
+  const statusEl = document.getElementById('stability-status'), sendBtn = document.getElementById('send-btn');
+  if (bars.length === 0) { statusEl.className = 'status-bar status-warn'; statusEl.textContent = '⚠️ Добавьте хотя бы один стержень.'; sendBtn.disabled = true; return; }
+  let supLinks = 0;
+  nodes.forEach(n => { supLinks += n.sup === 'pin' ? 2 : (n.sup === 'roller_x' || n.sup === 'roller_y') ? 1 : n.sup === 'fixed' ? 3 : 0; });
+  const hinges = bars.filter(b => b.h1).length + bars.filter(b => b.h2).length;
+  const W = 3 * nodes.length - (3 * bars.length - hinges) - supLinks;
+  if (supLinks < 3) { statusEl.className = 'status-bar status-warn'; statusEl.textContent = `⚠️ Мало опорных связей (${supLinks} из 3). Добавьте опору.`; sendBtn.disabled = true; }
+  else if (W > 0) { statusEl.className = 'status-bar status-warn'; statusEl.textContent = `⚠️ Система изменяема (W = ${W} > 0).`; sendBtn.disabled = true; }
+  else { statusEl.className = 'status-bar status-ok'; statusEl.textContent = `✅ Схема устойчива (W = ${W}, связей: ${supLinks}). Готова к расчету!`; sendBtn.disabled = false; }
+}
+function refreshAll() {
+  const opts = nodes.map(n => `<option value="${n.id}">Узел ${n.id} (${n.x}; ${n.y})</option>`).join('');
+  document.getElementById('from-node').innerHTML = opts; document.getElementById('from-node').value = selectedNodeId;
+  document.getElementById('to-node').innerHTML = `<option value="NEW">+ Новый узел</option>` + opts;
+  document.getElementById('edit-node').innerHTML = opts; document.getElementById('edit-node').value = selectedNodeId;
+  document.getElementById('load-bar-idx').innerHTML = bars.map((b, i) => `<option value="${i}">Стержень ${b.n1}–${b.n2}</option>`).join('');
+  document.getElementById('bars-summary').innerHTML = bars.map((b, i) => {
+    const p1 = nodes.find(n => n.id === b.n1), p2 = nodes.find(n => n.id === b.n2);
+    const L = Math.hypot(p2.x - p1.x, p2.y - p1.y).toFixed(2);
+    return `<div class="item-row"><span><b>${b.n1}–${b.n2}</b> (L=${L}м, ${b.ei_mult}EI)${b.q?' | q='+b.q:''}</span><button class="btn-danger" style="padding:3px 8px;" onclick="removeBar(${i})">✕</button></div>`;
+  }).join('');
+  syncNodeEditor(); checkStability(); drawCanvas();
+}
+function drawCanvas() {
+  const svg = document.getElementById('canvas'), W = 600, H = 300, pad = 55;
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(maxX - minX, 2), spanY = Math.max(maxY - minY, 2);
+  const scale = Math.min((W - 2*pad)/spanX, (H - 2*pad)/spanY);
+  const offX = pad + ((W - 2*pad) - spanX*scale)/2, offY = pad + ((H - 2*pad) - spanY*scale)/2;
+  const toX = x => offX + (x - minX)*scale, toY = y => H - (offY + (y - minY)*scale);
+  let html = `<defs><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="#f1f5f9" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/>`;
+  bars.forEach(b => {
+    const p1 = nodes.find(n => n.id === b.n1), p2 = nodes.find(n => n.id === b.n2);
+    if (!p1 || !p2) return;
+    const x1 = toX(p1.x), y1 = toY(p1.y), x2 = toX(p2.x), y2 = toY(p2.y);
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1e293b" stroke-width="${b.ei_mult>1?5:3}"/>`;
+    html += `<text x="${(x1+x2)/2}" y="${(y1+y2)/2-7}" font-size="11" fill="#475569" text-anchor="middle">${Math.hypot(p2.x-p1.x,p2.y-p1.y).toFixed(1)}м</text>`;
+    if (b.q !== 0) html += `<text x="${(x1+x2)/2}" y="${(y1+y2)/2+14}" font-size="11" fill="#2563eb" font-weight="bold" text-anchor="middle">q=${b.q}</text>`;
+    if (b.h1) html += `<circle cx="${x1+(x2-x1)*0.08}" cy="${y1+(y2-y1)*0.08}" r="4.5" fill="#fff" stroke="#dc2626" stroke-width="2"/>`;
+    if (b.h2) html += `<circle cx="${x2-(x2-x1)*0.08}" cy="${y2-(y2-y1)*0.08}" r="4.5" fill="#fff" stroke="#dc2626" stroke-width="2"/>`;
+  });
+  nodes.forEach(n => {
+    const cx = toX(n.x), cy = toY(n.y), isSel = n.id === selectedNodeId;
+    if (n.sup === 'pin') html += `<polygon points="${cx},${cy} ${cx-8},${cy+15} ${cx+8},${cy+15}" fill="#fff" stroke="#0f172a" stroke-width="2"/>`;
+    else if (n.sup === 'roller_y' || n.sup === 'roller_x') html += `<circle cx="${cx}" cy="${cy+8}" r="6" fill="#fff" stroke="#0f172a" stroke-width="2"/>`;
+    else if (n.sup === 'fixed') html += `<rect x="${cx-10}" y="${cy-4}" width="20" height="8" fill="#0f172a"/>`;
+    if (n.fy !== 0) { const d = n.fy < 0 ? 1 : -1; html += `<line x1="${cx}" y1="${cy-32*d}" x2="${cx}" y2="${cy-5*d}" stroke="#dc2626" stroke-width="2.5"/><text x="${cx+6}" y="${cy-22*d}" font-size="11" fill="#dc2626" font-weight="bold">F=${Math.abs(n.fy)}</text>`; }
+    if (n.fx !== 0) { const d = n.fx > 0 ? 1 : -1; html += `<line x1="${cx-32*d}" y1="${cy}" x2="${cx-5*d}" y2="${cy}" stroke="#dc2626" stroke-width="2.5"/><text x="${cx-26*d}" y="${cy-6}" font-size="11" fill="#dc2626" font-weight="bold">F=${Math.abs(n.fx)}</text>`; }
+    if (n.mass > 0) html += `<rect x="${cx-9}" y="${cy-9}" width="18" height="18" rx="3" fill="#7c3aed" opacity="0.85"/><text x="${cx}" y="${cy-13}" font-size="10" fill="#6d28d9" font-weight="bold" text-anchor="middle">m=${n.mass}т</text>`;
+    html += `<circle cx="${cx}" cy="${cy}" r="${isSel?7:4.5}" fill="${isSel?'#2563eb':'#0f172a'}" stroke="#fff" stroke-width="1.5" onclick="selectNodeOnCanvas('${n.id}')"/>`;
+    html += `<text x="${cx-9}" y="${cy-9}" font-size="12" font-weight="bold" fill="#0f172a">${n.id}</text>`;
+  });
+  svg.innerHTML = html;
+}
+function selectNodeOnCanvas(id) { selectedNodeId = id; document.getElementById('edit-node').value = id; document.getElementById('from-node').value = id; syncNodeEditor(); }
+function sendToBot() {
+  const selectedOutputs = Array.from(document.querySelectorAll('.chip.selected')).map(c => c.getAttribute('data-val'));
+  const payload = {
+    source: "constructor", discipline: document.getElementById('discipline').value, calc_mode: document.getElementById('calc-mode').value,
+    ei_base: parseFloat(document.getElementById('ei-base').value) || 120, theta: parseFloat(document.getElementById('theta-val').value) || 20,
+    r_steel: parseFloat(document.getElementById('r-steel').value) || 210, profile_type: document.getElementById('profile-type').value,
+    requested_outputs: selectedOutputs, summary: `Конструкция из ${bars.length} стержней`, nodes, bars
+  };
+  if (tg) tg.sendData(JSON.stringify(payload));
+  else alert("JSON готов:\n" + JSON.stringify(payload, null, 2));
+}
+resetToFrame();
+</script>
+</body>
+</html>
