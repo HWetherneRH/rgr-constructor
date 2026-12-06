@@ -361,16 +361,54 @@ function drawCanvas() {
   svg.innerHTML = html;
 }
 function selectNodeOnCanvas(id) { selectedNodeId = id; document.getElementById('edit-node').value = id; document.getElementById('from-node').value = id; syncNodeEditor(); }
-function sendToBot() {
+async function sendToBot() {
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Отправляю схему в бот...';
+
   const selectedOutputs = Array.from(document.querySelectorAll('.chip.selected')).map(c => c.getAttribute('data-val'));
+  const uid = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user.id : null;
+
   const payload = {
-    source: "constructor", discipline: document.getElementById('discipline').value, calc_mode: document.getElementById('calc-mode').value,
-    ei_base: parseFloat(document.getElementById('ei-base').value) || 120, theta: parseFloat(document.getElementById('theta-val').value) || 20,
-    r_steel: parseFloat(document.getElementById('r-steel').value) || 210, profile_type: document.getElementById('profile-type').value,
-    requested_outputs: selectedOutputs, summary: `Конструкция из ${bars.length} стержней`, nodes, bars
+    user_id: uid,
+    source: "constructor",
+    discipline: document.getElementById('discipline').value,
+    calc_mode: document.getElementById('calc-mode').value,
+    ei_base: parseFloat(document.getElementById('ei-base').value) || 120,
+    theta: parseFloat(document.getElementById('theta-val').value) || 20,
+    r_steel: parseFloat(document.getElementById('r-steel').value) || 210,
+    profile_type: document.getElementById('profile-type').value,
+    requested_outputs: selectedOutputs,
+    summary: `Конструкция из ${bars.length} стержней`,
+    nodes,
+    bars
   };
-  if (tg) tg.sendData(JSON.stringify(payload));
-  else alert("JSON готов:\n" + JSON.stringify(payload, null, 2));
+
+  if (!uid) {
+    alert("Откройте конструктор строго внутри Telegram-бота @rgr_master_bot!");
+    btn.disabled = false;
+    btn.textContent = '✅ Отправить схему в бот для расчета';
+    return;
+  }
+
+  try {
+    const resp = await fetch("https://onrender.com", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (resp.ok) {
+      if (tg) tg.close();
+    } else {
+      alert("Ошибка сервера при отправке схемы. Попробуйте еще раз.");
+      btn.disabled = false;
+      btn.textContent = '✅ Отправить схему в бот для расчета';
+    }
+  } catch (e) {
+    alert("Ошибка сети: " + e.message);
+    btn.disabled = false;
+    btn.textContent = '✅ Отправить схему в бот для расчета';
+  }
 }
 resetToFrame();
 </script>
