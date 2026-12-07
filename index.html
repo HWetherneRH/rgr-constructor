@@ -560,25 +560,36 @@
     svg.innerHTML = html;
   }
 
-  async function submitScheme() {
+async function submitScheme() {
     if (bars.length === 0) { alert("Добавьте хотя бы один стержень!"); return; }
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
     btn.textContent = "⏳ Отправка схемы...";
 
+    const taskModeEl = document.getElementById("taskMode");
     const payload = {
-      user_id: USER_ID,
-      discipline: document.getElementById("discipline").value,
-      calc_mode: document.getElementById("calc_mode").value,
-      ei_base: parseFloat(document.getElementById("ei_base").value) || 120,
-      theta: parseFloat(document.getElementById("theta").value) || 20,
-      r_steel: parseFloat(document.getElementById("r_steel").value) || 210,
-      profile_type: document.getElementById("profile_type").value,
-      requested_outputs: [document.getElementById("requested_outputs").value],
-      summary: `Схема из 2D-конструктора (${nodes.length} узлов, ${bars.length} стержней)`,
-      nodes,
-      bars
+        bars: bars,
+        nodes: nodes,
+        loads: loads,
+        task_mode: taskModeEl ? taskModeEl.value : "full"
     };
+
+    try {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg && typeof tg.sendData === "function") {
+            tg.sendData(JSON.stringify(payload));
+            tg.close();
+        } else {
+            alert("Откройте конструктор через кнопку «2D-Конструктор» в меню бота Telegram.");
+        }
+    } catch (e) {
+        alert("Ошибка отправки: " + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ Отправить схему на расчет";
+    }
+}
+
 
     try {
       const resp = await fetch(API_URL, {
